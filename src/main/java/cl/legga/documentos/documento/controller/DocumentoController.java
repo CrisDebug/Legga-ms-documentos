@@ -46,7 +46,6 @@ public class DocumentoController {
          */
         @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
         public ResponseEntity<DocumentoResponse> cargarDocumento(
-
                         @RequestParam("archivo") MultipartFile archivo,
                         @RequestParam("legajoId") UUID legajoId,
                         @RequestParam("requisitoId") UUID requisitoId,
@@ -141,9 +140,10 @@ public class DocumentoController {
          */
         @PatchMapping("/{id}/desvincular")
         public ResponseEntity<DocumentoResponse> desvincular(
-                        @PathVariable UUID id) {
+                        @PathVariable UUID id,
+                        @RequestHeader("X-LEGGA-OBJECT-ID") String actorId) {
 
-                return documentoService.desvincular(id)
+                return documentoService.desvincular(id, actorId)
                                 .map(this::convertirAResponse)
                                 .map(ResponseEntity::ok)
                                 .orElse(ResponseEntity.notFound().build());
@@ -156,13 +156,16 @@ public class DocumentoController {
          */
         @GetMapping("/{id}/descarga")
         public ResponseEntity<Map<String, Object>> generarEnlaceDescarga(
-                        @PathVariable UUID id) {
+                        @PathVariable UUID id,
+                        @RequestHeader("X-LEGGA-OBJECT-ID") String actorId) {
 
                 return documentoService.buscarPorId(id)
                                 .map(documento -> {
 
                                         String urlDescarga = azureBlobService
                                                         .generarUrlDescargaSas(documento.getStorageKey());
+
+                                        documentoService.registrarDescarga(id, actorId);
 
                                         Map<String, Object> respuesta = Map.of(
                                                         "documentoId", documento.getId(),
@@ -182,11 +185,13 @@ public class DocumentoController {
         @PatchMapping("/{id}/nombre")
         public ResponseEntity<DocumentoResponse> actualizarNombreVisible(
                         @PathVariable UUID id,
-                        @RequestBody ActualizarNombreDocumentoRequest request) {
+                        @RequestBody ActualizarNombreDocumentoRequest request,
+                        @RequestHeader("X-LEGGA-OBJECT-ID") String actorId) {
 
                 return documentoService.actualizarNombreVisible(
                                 id,
-                                request.nombreVisible())
+                                request.nombreVisible(),
+                                actorId)
                                 .map(this::convertirAResponse)
                                 .map(ResponseEntity::ok)
                                 .orElse(ResponseEntity.notFound().build());

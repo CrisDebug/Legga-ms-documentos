@@ -168,8 +168,13 @@ public class DocumentoService {
                 return documentoGuardado;
         }
 
+        /**
+         * Desvincula un documento y registra el evento de auditoría.
+         */
         @Transactional
-        public Optional<Documento> desvincular(UUID id) {
+        public Optional<Documento> desvincular(UUID id, String actorId) {
+
+                validarActor(actorId);
 
                 return documentoRepository.findById(id)
                                 .map(documento -> {
@@ -177,14 +182,31 @@ public class DocumentoService {
                                         documento.setEstado("DESVINCULADO");
                                         documento.setUpdatedAt(OffsetDateTime.now());
 
-                                        return documentoRepository.save(documento);
+                                        Documento documentoGuardado = documentoRepository.save(documento);
+
+                                        Map<String, Object> payload = construirPayloadAuditoria(
+                                                        documentoGuardado,
+                                                        actorId);
+
+                                        registrarEvento(
+                                                        "Legga.Documentos.Desvinculado",
+                                                        documentoGuardado.getId(),
+                                                        payload);
+
+                                        return documentoGuardado;
                                 });
         }
 
+        /**
+         * Actualiza el nombre visible y registra el evento de auditoría.
+         */
         @Transactional
         public Optional<Documento> actualizarNombreVisible(
                         UUID id,
-                        String nombreVisible) {
+                        String nombreVisible,
+                        String actorId) {
+
+                validarActor(actorId);
 
                 if (nombreVisible == null || nombreVisible.isBlank()) {
                         throw new IllegalArgumentException(
@@ -199,10 +221,106 @@ public class DocumentoService {
                 return documentoRepository.findById(id)
                                 .map(documento -> {
 
+                                        String nombreAnterior = documento.getNombreVisible();
+
                                         documento.setNombreVisible(nombreVisible.trim());
                                         documento.setUpdatedAt(OffsetDateTime.now());
 
-                                        return documentoRepository.save(documento);
+                                        Documento documentoGuardado = documentoRepository.save(documento);
+
+                                        Map<String, Object> payload = construirPayloadAuditoria(
+                                                        documentoGuardado,
+                                                        actorId);
+
+                                        payload.put("nombreAnterior", nombreAnterior);
+                                        payload.put("nombreNuevo",
+                                                        documentoGuardado.getNombreVisible());
+
+                                        registrarEvento(
+                                                        "Legga.Documentos.Renombrado",
+                                                        documentoGuardado.getId(),
+                                                        payload);
+
+                                        return documentoGuardado;
                                 });
+        }
+
+        /**
+         * Registra la generación de un enlace temporal de descarga.
+         */
+        @Transactional
+        public void registrarDescarga(UUID id, String actorId) {
+
+                validarActor(actorId);
+
+                Documento documento = documentoRepository.findById(id)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "El documento no existe."));
+
+                Map<String, Object> payload = construirPayloadAuditoria(documento, actorId);
+
+                registrarEvento(
+                                "Legga.Documentos.Descargado",
+                                documento.getId(),
+                                payload);
+        }
+
+        /**
+         * Valida que exista un usuario autenticado para la operación.
+         */
+        private void validarActor(String actorId) {
+
+                if (actorId == null || actorId.isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "El usuario que realiza la operación es obligatorio.");
+                }
+        }
+
+        /**
+         * Construye los datos comunes de los eventos de auditoría.
+         */
+        private Map<String, Object> construirPayloadAuditoria(
+                        Documento documento,
+                        String actorId) {
+
+                Map<String, Object> payload = new LinkedHashMap<>();
+
+                payload.put("documentoId", documento.getId().toString());
+                payload.put("legajoId", documento.getLegajoId() != null
+                                ? documento.getLegajoId().toString()
+                                : null);
+                payload.put("institucionId", documento.getInstitucionId() != null
+                                ? documento.getInstitucionId().toString()
+                                : null);
+                payload.put("actorId", actorId);
+                payload.put("estado", documento.getEstado());
+                payload.put("occurredAt", OffsetDateTime.now().toString());
+
+                return payload;
+        }
+
+        /**
+         * Serializa el payload y registra el evento en Outbox.
+         */
+        private void registrarEvento(
+                        String eventType,
+                        UUID documentoId,
+                        Map<String, Object> payload) {
+
+                final String payloadJson;
+
+                try {
+                        payloadJson = objectMapper.writeValueAsString(payload);
+                } catch (JsonProcessingException ex) {
+                        throw new IllegalStateException(
+                                        "No fue posible construir el payload del evento Outbox.",
+                                        ex);
+                }
+
+                outboxEventService.registrarEvento(
+                                eventType,
+                                "Documento",
+                                documentoId,
+                                payloadJson);
         }
 }

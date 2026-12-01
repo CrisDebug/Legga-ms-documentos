@@ -48,7 +48,7 @@ public class OutboxEventService {
      * De esta forma, el cambio de negocio y el registro del evento
      * pueden confirmarse o revertirse conjuntamente.
      *
-     * @param eventType    Tipo de evento, por ejemplo Legga.Documentos.Cargado.
+     * @param eventType     Tipo de evento, por ejemplo Legga.Documentos.Cargado.
      * @param aggregateType Tipo de entidad que genera el evento.
      * @param aggregateId   Identificador de la entidad relacionada.
      * @param payloadJson   Contenido JSON del evento.
@@ -101,8 +101,7 @@ public class OutboxEventService {
          *
          * La firma del repositorio ahora recibe únicamente el límite.
          */
-        List<OutboxEvent> lote =
-                outboxEventRepository.reclamarPendientes(limite);
+        List<OutboxEvent> lote = outboxEventRepository.reclamarPendientes(limite);
 
         /*
          * Marcamos todos los eventos reclamados como PROCESSING.
