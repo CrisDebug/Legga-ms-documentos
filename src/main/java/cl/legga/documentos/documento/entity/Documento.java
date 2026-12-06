@@ -3,6 +3,7 @@ package cl.legga.documentos.documento.entity;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -45,6 +46,10 @@ public class Documento {
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    // Fecha de vencimiento del documento.
+    @Column(name = "fecha_vencimiento")
+    private LocalDate fechaVencimiento;
 
     public Documento() {
     }
@@ -143,5 +148,13 @@ public class Documento {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public LocalDate getFechaVencimiento() {
+        return fechaVencimiento;
+    }
+
+    public void setFechaVencimiento(LocalDate fechaVencimiento) {
+        this.fechaVencimiento = fechaVencimiento;
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,53 @@ public class DocumentoService {
         @Transactional(readOnly = true)
         public List<Documento> buscarPorLegajoId(UUID legajoId) {
                 return documentoRepository.findByLegajoId(legajoId);
+        }
+
+        /**
+         * Busca documentos próximos a vencer de una institución.
+         */
+        @Transactional(readOnly = true)
+        public List<Documento> buscarProximosAVencer(
+                        UUID institucionId,
+                        LocalDate desde,
+                        LocalDate hasta) {
+
+                if (institucionId == null || desde == null || hasta == null) {
+                        throw new IllegalArgumentException(
+                                        "La institución y el período son obligatorios.");
+                }
+
+                if (hasta.isBefore(desde)) {
+                        throw new IllegalArgumentException(
+                                        "La fecha final no puede ser anterior a la inicial.");
+                }
+
+                return documentoRepository
+                                .findByInstitucionIdAndEstadoAndFechaVencimientoBetween(
+                                                institucionId,
+                                                "ASOCIADO",
+                                                desde,
+                                                hasta);
+        }
+
+        /**
+         * Busca documentos cuya fecha de vencimiento ya pasó.
+         */
+        @Transactional(readOnly = true)
+        public List<Documento> buscarVencidos(
+                        UUID institucionId,
+                        LocalDate fecha) {
+
+                if (institucionId == null || fecha == null) {
+                        throw new IllegalArgumentException(
+                                        "La institución y la fecha son obligatorias.");
+                }
+
+                return documentoRepository
+                                .findByInstitucionIdAndEstadoAndFechaVencimientoBefore(
+                                                institucionId,
+                                                "ASOCIADO",
+                                                fecha);
         }
 
         /**

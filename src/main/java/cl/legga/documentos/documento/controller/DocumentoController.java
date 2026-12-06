@@ -11,12 +11,14 @@ import cl.legga.documentos.legajo.LegajoNoEncontradoException;
 import cl.legga.documentos.legajo.LegajoServiceException;
 import cl.legga.documentos.storage.AzureBlobService;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -134,8 +136,46 @@ public class DocumentoController {
         }
 
         /**
-         * Desvincula completamente un documento.
+         * Consulta documentos próximos a vencer de una institución.
          *
+         * GET /api/documentos/vencimientos/proximos
+         */
+        @GetMapping("/vencimientos/proximos")
+        public ResponseEntity<List<DocumentoResponse>> buscarProximosAVencer(
+                        @RequestParam UUID institucionId,
+                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+
+                List<DocumentoResponse> documentos = documentoService
+                                .buscarProximosAVencer(institucionId, desde, hasta)
+                                .stream()
+                                .map(this::convertirAResponse)
+                                .toList();
+
+                return ResponseEntity.ok(documentos);
+        }
+
+        /**
+         * Consulta documentos vencidos de una institución.
+         *
+         * GET /api/documentos/vencimientos/vencidos
+         */
+        @GetMapping("/vencimientos/vencidos")
+        public ResponseEntity<List<DocumentoResponse>> buscarVencidos(
+                        @RequestParam UUID institucionId,
+                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+
+                List<DocumentoResponse> documentos = documentoService
+                                .buscarVencidos(institucionId, fecha)
+                                .stream()
+                                .map(this::convertirAResponse)
+                                .toList();
+
+                return ResponseEntity.ok(documentos);
+        }
+
+        /**
+         * Desvincula completamente un documento.
          * No elimina el archivo físico de Azure Blob Storage.
          */
         @PatchMapping("/{id}/desvincular")
@@ -214,7 +254,8 @@ public class DocumentoController {
                                 documento.getEstado(),
                                 documento.getUploadedBy(),
                                 documento.getCreatedAt(),
-                                documento.getUpdatedAt());
+                                documento.getUpdatedAt(),
+                                documento.getFechaVencimiento());
         }
 
         @ExceptionHandler(IllegalArgumentException.class)
